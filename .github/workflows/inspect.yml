@@ -1,0 +1,53 @@
+
+name: PurpleARCH Inspect and Package
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "PurpleARCH.zip"
+      - ".github/workflows/inspect.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify ZIP archive
+        run: |
+          test -f PurpleARCH.zip
+          unzip -t PurpleARCH.zip
+
+      - name: Extract source
+        run: |
+          mkdir -p extracted
+          unzip -q PurpleARCH.zip -d extracted
+
+      - name: List project files
+        run: |
+          find extracted -maxdepth 6 -type f | sort | tee files.txt
+
+      - name: Detect desktop components
+        run: |
+          echo "## Detected components" >> "$GITHUB_STEP_SUMMARY"
+          for pattern in '*hyprland*' '*waybar*' '*quickshell*' '*kitty*' '*rofi*' '*wofi*' '*swaync*' '*.conf' '*.sh' '*.toml'; do
+            count=$(find extracted -type f -iname "$pattern" | wc -l)
+            echo "$pattern: $count" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          echo "## Project files" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/- /' files.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: PurpleARCH-extracted-source
+          path: extracted/
+          if-no-files-found: error
+          retention-days: 7
